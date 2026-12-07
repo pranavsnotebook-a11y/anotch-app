@@ -1,12 +1,25 @@
 (() => {
   function appendFormatted(node, text) {
     for (const part of answerBlocks(text)) {
-      if (part.type === 'text') { node.append(part.text); continue; }
+      if (part.type === 'text') { appendDelivery(node, part.text); continue; }
       const body = document.createElement(part.type === 'strong' ? 'strong' : 'code');
       body.textContent = part.text;
       const parent = part.type === 'code' ? node.appendChild(document.createElement('pre')) : node;
       parent.append(body);
     }
+  }
+
+  function appendDelivery(node, text) {
+    const re = /([ \t]+\/\/[ \t]*)|([ \t]+\/[ \t]+)|(?<=^|[^*\w])\*([^*\n]{1,40})\*(?![*\w])/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) node.append(text.slice(last, m.index));
+      if (m[1]) node.append(document.createElement('br'));
+      else if (m[2]) node.append(' ', Object.assign(document.createElement('span'), { className: 'beat', textContent: '·' }), ' ');
+      else node.append(Object.assign(document.createElement('em'), { className: 'stress', textContent: m[3] }));
+      last = re.lastIndex;
+    }
+    if (last < text.length) node.append(text.slice(last));
   }
 
   function renderAnswer(node, text) {

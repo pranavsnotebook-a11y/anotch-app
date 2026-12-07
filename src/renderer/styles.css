@@ -424,3 +424,22 @@ kbd { color: var(--ink); font: 500 11px var(--ui-font); letter-spacing: 0.5px; w
 @media (prefers-contrast: more) {
   :root { --line: rgb(255 255 255 / 0.35); --glass: #14161a; }
 }
+
+/* ---- Teleprompter strip (docked compact mode) ---- */
+:root[data-docked][data-notch-mode="compact"] :is(.answer-card .section-head, .answer-tools, .transcript-card, #attachments, #askForm, .actions, #modeLine, #askedQuestion) { display: none !important; }
+:root[data-docked][data-notch-mode="compact"] .answer-card { flex: none !important; min-height: 0 !important; padding: 8px 14px !important; }
+:root[data-docked][data-notch-mode="compact"] #answer {
+  font-size: 19px !important; line-height: 1.45 !important;
+  height: calc(2em * 1.45) !important; max-height: calc(2em * 1.45) !important; min-height: calc(2em * 1.45) !important;
+  flex: none !important; padding: 0 !important; overflow: hidden !important; scroll-behavior: auto !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 72%, rgba(0,0,0,.35) 100%);
+}
+:root[data-docked][data-notch-mode="compact"] #answer :is(.answer-lead, .answer-detail, .chat-entry.assistant, .choice-answer) {
+  font: 500 19px/1.45 -apple-system, "SF Pro Text", sans-serif !important; color: var(--ink) !important;
+  margin: 0 !important; padding: 0 !important; letter-spacing: 0 !important; text-wrap: wrap !important;
+}
+:root[data-docked][data-notch-mode="compact"] #answer > :is(.chat-entry.user, .chat-entry.assistant:has(~ .chat-entry.assistant)) { display: none !important; }
+
+/* delivery marks */
+.beat { color: var(--muted); opacity: .5; padding: 0 .12em; }
+.stress { font-style: normal; font-weight: 700 !important; color: var(--ink); }

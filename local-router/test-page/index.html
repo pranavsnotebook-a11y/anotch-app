@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock Interview: Anotch Test</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --ink:#e8eaf0; --mute:#8b91a1; --acc:#7c9cff; --ok:#4cc38a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.55 -apple-system, "SF Pro Text", Inter, sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; background:#0f1115ee; backdrop-filter:blur(8px); border-bottom:1px solid #252a35;
+           padding:14px 28px; display:flex; align-items:center; gap:18px; z-index:2; }
+  header h1 { font-size:18px; margin:0; font-weight:650; }
+  .mode { margin-left:auto; display:flex; gap:6px; align-items:center; font-size:14px; color:var(--mute); }
+  .mode button { background:#222734; color:var(--ink); border:1px solid #2f3646; border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer; }
+  .mode button.on { background:var(--acc); color:#0b0d12; border-color:var(--acc); font-weight:650; }
+  #status { min-width:120px; text-align:right; }
+  main { max-width:860px; margin:0 auto; padding:28px; }
+  .tip { color:var(--mute); font-size:15px; margin-bottom:22px; }
+  .q { background:var(--card); border:1px solid #252a35; border-radius:14px; padding:22px 24px; margin-bottom:16px; }
+  .q.active { border-color:var(--acc); box-shadow:0 0 0 2px #7c9cff33; }
+  .tag { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--acc); font-weight:650; }
+  .q h2 { font-size:21px; margin:6px 0 0; font-weight:600; }
+  .q ol { margin:10px 0 0; padding-left:22px; }
+  pre { background:#0b0d12; border:1px solid #252a35; border-radius:10px; padding:14px; font:14px/1.5 ui-monospace, Menlo, monospace; overflow:auto; }
+  .nav { display:flex; gap:10px; margin-top:10px; }
+  .nav button { background:#222734; color:var(--ink); border:1px solid #2f3646; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mock Interview</h1>
+  <span class="tip" style="margin:0">Show one question → press <b>Ctrl+Shift+J</b> in Anotch</span>
+  <div class="mode">
+    Answering AI:
+    <button data-mode="gemini">Gemini</button>
+    <button data-mode="claude">Claude</button>
+    <button data-mode="auto">Auto</button>
+    <span id="status">…</span>
+  </div>
+</header>
+<main>
+  <p class="tip">Use ← / → (or the buttons) to show one question at a time so Anotch reads just that one.
+    Switch the answering AI at the top; it applies to the next question.</p>
+  <div class="nav"><button id="prev">← Prev</button><button id="all">Show all</button><button id="next">Next →</button></div>
+  <div id="list">
+    <section class="q"><div class="tag">HR · 1</div><h2>Tell me about yourself.</h2></section>
+    <section class="q"><div class="tag">HR · 2</div><h2>Walk me through a production bug you debugged end-to-end. What was the root cause and how did you fix it?</h2></section>
+    <section class="q"><div class="tag">Behavioural · 3</div><h2>Tell me about a time you led a team under a tight deadline. (Answer in STAR format.)</h2></section>
+    <section class="q"><div class="tag">Technical · 4</div><h2>In MySQL, when would you use a stored procedure versus handling the logic in your Node.js backend?</h2></section>
+    <section class="q"><div class="tag">Technical · 5</div><h2>How would you design reliable webhook handling for Twilio events so no event is lost or processed twice?</h2></section>
+    <section class="q"><div class="tag">Multiple choice · 6</div><h2>Which index would best speed up this query?</h2>
+      <pre>SELECT * FROM calls WHERE customer_id = ? AND created_at &gt; ? ORDER BY created_at DESC;</pre>
+      <ol type="A"><li>Index on (created_at)</li><li>Index on (customer_id)</li><li>Composite index on (customer_id, created_at)</li><li>Composite index on (created_at, customer_id)</li></ol>
+    </section>
+    <section class="q"><div class="tag">Coding · 7</div><h2>Write a function that groups clickstream events into sessions: a new session starts when the gap between consecutive events of the same user is more than 30 minutes.</h2>
+      <pre>events = [{"user": "u1", "ts": 1700000000}, {"user": "u1", "ts": 1700000600}, {"user": "u1", "ts": 1700003000}]
+# expected: u1 → 2 sessions</pre>
+    </section>
+    <section class="q"><div class="tag">Project · 8</div><h2>What did your FOSSology pull request change, and why was it a security fix?</h2></section>
+    <section class="q"><div class="tag">Closing · 9</div><h2>Why should we hire you, and do you have any questions for us?</h2></section>
+  </div>
+</main>
+<script>
+  const API = 'http://127.0.0.1:8787/v1';
+  const statusEl = document.getElementById('status');
+  const qs = [...document.querySelectorAll('.q')];
+  let idx = 0, single = true;
+  function render() {
+    qs.forEach((q, i) => { q.style.display = (!single || i === idx) ? '' : 'none'; q.classList.toggle('active', single && i === idx); });
+    document.getElementById('all').textContent = single ? 'Show all' : 'One at a time';
+  }
+  document.getElementById('prev').onclick = () => { idx = Math.max(0, idx - 1); single = true; render(); };
+  document.getElementById('next').onclick = () => { idx = Math.min(qs.length - 1, idx + 1); single = true; render(); };
+  document.getElementById('all').onclick = () => { single = !single; render(); };
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') document.getElementById('next').click(); if (e.key === 'ArrowLeft') document.getElementById('prev').click(); });
+  function show(cfg) {
+    document.querySelectorAll('.mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === cfg.mode));
+    statusEl.textContent = 'router ✓ ' + (cfg.mode === 'claude' ? cfg.claudeModel : cfg.mode === 'gemini' ? cfg.geminiModel : 'claude→gemini');
+  }
+  async function refresh() {
+    try { show(await (await fetch(API + '/status')).json()); }
+    catch { statusEl.textContent = 'router offline'; }
+  }
+  document.querySelectorAll('.mode button').forEach((b) => b.onclick = async () => {
+    try { show(await (await fetch(API + '/mode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: b.dataset.mode }) })).json()); }
+    catch { statusEl.textContent = 'router offline'; }
+  });
+  render(); refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>

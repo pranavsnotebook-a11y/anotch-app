@@ -10,3 +10,7 @@ dist/
 *.pem
 *.p12
 *.pfx
+local-router/gemini.key
+local-router/config.json
+local-router/*.log
+local-router/.venv/

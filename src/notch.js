@@ -4,7 +4,7 @@ const { createInterface } = require('node:readline');
 const { answerPresentation, plainAnswer, NOTCH_SHOULDER, NOTCH_EASE, notchShape, notchFrame, notchContainsPoint } = require('./shared');
 
 const COMPACT = { width: 414, height: 434 };
-const DOCKED_COMPACT = { width: 392, height: 368 };
+const DOCKED_COMPACT = { width: 430, height: 200 };
 const WORKSPACE = { width: 590, height: 657 };
 const PEEK_BODY = 64;
 const ANSWER_PEEK_BODY = 110;

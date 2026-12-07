@@ -1,0 +1,13 @@
+#!/bin/bash
+# Switch which AI answers in Anotch:  anotch-mode claude | gemini | auto | status
+# Optional: anotch-mode claude-model haiku|sonnet|opus
+CFG="$HOME/anotch-router/config.json"
+[ -f "$CFG" ] || echo '{"mode":"gemini","claudeModel":"sonnet","geminiModel":"gemini-3.8-flash"}' > "$CFG"
+set_key() { /usr/bin/python3 -c "import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=sys.argv[3];json.dump(d,open(p,'w'))" "$CFG" "$1" "$2"; }
+case "$1" in
+  claude|gemini|auto) set_key mode "$1"; echo "Anotch now answers with: $1" ;;
+  claude-model) set_key claudeModel "$2"; echo "Claude model: $2" ;;
+  gemini-model) set_key geminiModel "$2"; echo "Gemini model: $2" ;;
+  status|"") cat "$CFG"; echo; curl -s -m 2 http://127.0.0.1:8787/v1/status >/dev/null && echo "router: running" || echo "router: NOT running" ;;
+  *) echo "usage: anotch-mode claude | gemini | auto | status | claude-model <haiku|sonnet|opus>"; exit 1 ;;
+esac

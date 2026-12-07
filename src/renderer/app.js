@@ -12,8 +12,9 @@
   let active = null;
   let practice = false;
   let practiceStart = 0;
-  let auto = false;
+  let auto = true;
   let lastAuto = 0;
+  let lastAutoQuestion = '';
   let nextCaptureAction = null;
   let captureEpoch = 0;
   let lastSource;
@@ -88,12 +89,104 @@
     updateExport();
   }
 
+  // ---- teleprompter: answers open at their first line and follow your voice ----
+  let follow = { node: null, words: [], pos: 0, shown: 0 };
+  let pace = { wps: 2.5, at: 0, base: 0 };
+  let glide = { target: null, raf: 0 };
+  function latestAnswerNode() { return [...$('answer').querySelectorAll('.chat-entry.assistant')].pop(); }
+  function scrollToNode(node) {
+    const box = $('answer');
+    box.scrollTop += node.getBoundingClientRect().top - box.getBoundingClientRect().top - 6;
+  }
+  function answerWords(node) {
+    const words = [];
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let text;
+    while ((text = walker.nextNode())) {
+      const re = /[A-Za-z0-9']+/g; let m;
+      let first = true;
+      while ((m = re.exec(text.data))) {
+        words.push({ w: m[0].toLowerCase(), node: text, offset: m.index, pause: first && text.previousSibling?.nodeName === 'BR' });
+        first = false;
+      }
+    }
+    return words;
+  }
+  // Returns true when the spoken text matches the answer on screen (you are reading it).
+  function followSpeech(spokenText) {
+    const box = $('answer');
+    const node = latestAnswerNode();
+    if (!node) return false;
+    if (follow.node !== node) pace = { wps: pace.wps, at: 0, base: 0 };
+    if (follow.node !== node || (active && active.node === node)) follow = { node, words: answerWords(node), pos: follow.node === node ? follow.pos : 0, shown: follow.node === node ? follow.shown : 0 };
+    const spoken = spokenText.toLowerCase().match(/[a-z0-9']+/g) || [];
+    if (spoken.length < 2) return false;
+    const tail = spoken.slice(-8), W = follow.words;
+    let best = -1, score = 0;
+    for (let i = Math.max(0, follow.pos - 5); i < W.length; i++) {
+      let s = 0;
+      for (let k = 0; k < tail.length; k++) { const j = i - (tail.length - 1 - k); if (j >= 0 && W[j].w === tail[k]) s++; }
+      if (s > score) { score = s; best = i; }
+    }
+    if (best < 0 || score < Math.min(3, Math.ceil(tail.length / 2))) return false;
+    const now = Date.now();
+    if (pace.at && best > pace.base) {
+      const rate = (best - pace.base) / ((now - pace.at) / 1000);
+      if (rate > 0.8 && rate < 5) pace.wps = pace.wps * 0.6 + rate * 0.4;
+    }
+    pace.at = now; pace.base = best; follow.pos = best;
+    if (!prompter()) { showWord(best); return true; }
+    // Whisper reports a chunk ~1 s after you said it, so you're already a little further on.
+    if (best + 2 > follow.shown || best + 2 < follow.shown - 10) showWord(best + 2);
+    return true;
+  }
+  function prompter() { const r = document.documentElement; return r.hasAttribute('data-docked') && r.dataset.notchMode === 'compact'; }
+  // Scroll so the word you're on is in the top line; glide continuously as you move along the line.
+  function showWord(i) {
+    const box = $('answer'), W = follow.words;
+    if (!W.length) return;
+    i = Math.max(0, Math.min(Math.round(i), W.length - 1));
+    follow.shown = i;
+    const range = document.createRange();
+    range.setStart(W[i].node, W[i].offset);
+    range.setEnd(W[i].node, W[i].offset + W[i].w.length);
+    const rect = range.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (!prompter()) { box.scrollTo({ top: box.scrollTop + rect.top - b.top - box.clientHeight * 0.3, behavior: 'smooth' }); return; }
+    const lineHeight = parseFloat(getComputedStyle(box).lineHeight) || rect.height;
+    const along = Math.max(0, Math.min(1, (rect.left - b.left) / Math.max(1, box.clientWidth)));
+    // At the start of a line it sits on top; by the end of the line the next one is mostly in view.
+    glideTo(box.scrollTop + (rect.top - b.top) + (along - 0.15) * lineHeight * 0.85);
+  }
+  function glideTo(y) {
+    const box = $('answer');
+    glide.target = Math.max(0, Math.min(y, box.scrollHeight - box.clientHeight));
+    if (glide.raf) return;
+    const step = () => {
+      const diff = glide.target - box.scrollTop;
+      if (Math.abs(diff) < 0.5) { box.scrollTop = glide.target; glide.raf = 0; return; }
+      box.scrollTop += diff * 0.12;
+      glide.raf = requestAnimationFrame(step);
+    };
+    glide.raf = requestAnimationFrame(step);
+  }
+  // Between transcript updates, keep moving at your measured reading pace.
+  setInterval(() => {
+    if (!prompter() || !follow.node || !pace.at) return;
+    const dt = (Date.now() - pace.at) / 1000;
+    if (dt > 8) return;
+    let target = pace.base + 2 + Math.min(pace.wps * dt, 14);
+    for (let k = pace.base + 1; k <= target && k < follow.words.length; k++) if (follow.words[k].pause) target -= pace.wps * 0.9;
+    if (target > follow.shown + 0.5) showWord(target);
+  }, 200);
   function lastAnswer() { return turns.findLast((entry) => entry.role === 'assistant')?.content || ''; }
   function updateExport() { $('export').disabled = !turns.length && !transcript.length; }
   function paintChat() {
     const answer = $('answer');
     paintMessages(answer, $('askedQuestion'), turns, active, emptyAnswer);
-    answer.scrollTop = answer.scrollHeight;
+    const latest = latestAnswerNode();
+    if (latest) scrollToNode(latest); else answer.scrollTop = answer.scrollHeight;
+    follow = { node: null, words: [], pos: 0, shown: 0 };
+    pace = { wps: pace.wps, at: 0, base: 0 };
     $('copy').disabled = !lastAnswer();
     $('read').disabled = !lastAnswer() || !window.speechSynthesis;
     updateExport();
@@ -171,9 +264,20 @@
       task.pending = false;
       if (active !== task) return;
       renderAnswer(task.node, task.answer);
-      $('answer').scrollTop = $('answer').scrollHeight;
+      if (!task.anchored) { scrollToNode(task.node); task.anchored = true; }
     });
   });
+  // The last sentence of `text` if it reads as a question (also when it was split across audio chunks).
+  function lastQuestion(text) {
+    const sentences = text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+    for (let i = sentences.length - 1; i >= Math.max(0, sentences.length - 2); i--) {
+      const candidate = sentences.slice(i).join(' ').replace(/[.!?]+(?=\s)/g, '');
+      const words = candidate.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').trim().split(/\s+/);
+      const dangling = /^(about|the|a|an|to|of|me|your|my|through|with|for|in|on|and|or|but|so|is|are|was|why|what|how|tell|which|that|this|like|um|uh)$/.test(words[words.length - 1] || '');
+      if (!dangling && words.length >= 3 && looksLikeQuestion(candidate)) return words.join(' ');
+    }
+    return '';
+  }
   function transcriptText(lines = transcript) {
     return lines.slice(-70).map((row) => row.source + ': ' + row.text).join('\n').slice(-13_000);
   }
@@ -228,8 +332,12 @@
       transcript.push(line);
       paintTranscript();
       void persist().catch((error) => notice(error.message, 'error'));
-      if (auto && !practice && !active && Date.now() - lastAuto > 12_000 && looksLikeQuestion(line.text)) {
+      const reading = line.source !== 'Mac audio' && followSpeech(line.text);
+      const recent = transcript.slice(-3).filter((row) => row.source === line.source).map((row) => row.text).join(' ');
+      const asked = lastQuestion(recent);
+      if (auto && !reading && !practice && !active && Date.now() - lastAuto > 5_000 && asked && asked !== lastAutoQuestion) {
         lastAuto = Date.now();
+        lastAutoQuestion = asked;
         void ask('Respond to the last question in this transcript.\n\n' + transcriptText(), { label: 'Copilot · ' + line.text.slice(0, 130) });
       }
     },
@@ -454,6 +562,8 @@
     $('refreshScreens').addEventListener('click', safely(refreshSources));
     $('openScreenPrivacy').addEventListener('click', safely(() => api.openPrivacy('screen')));
     $('practice').addEventListener('click', safely(togglePractice));
+    $('autoAnswer').setAttribute('aria-pressed', 'true');
+    $('autoAnswer').querySelector('.copilot-label').textContent = 'Copilot on';
     $('autoAnswer').addEventListener('click', () => {
       auto = !auto;
       $('autoAnswer').setAttribute('aria-pressed', String(auto));

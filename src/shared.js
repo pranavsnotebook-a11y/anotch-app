@@ -27,8 +27,12 @@ function answerBlocks(text) {
   });
 }
 
+function stripDelivery(text) {
+  return String(text).replace(/[ \t]+\/\/[ \t]*/g, ' ').replace(/[ \t]+\/[ \t]+/g, ' ')
+    .replace(/(^|[^*\w])\*([^*\n]{1,40})\*(?![*\w])/g, '$1$2').replace(/  +/g, ' ');
+}
 function plainAnswer(text) {
-  return answerBlocks(text).map((part) => part.text).join('');
+  return stripDelivery(answerBlocks(text).map((part) => part.text).join(''));
 }
 
 function isChoiceAnswer(text) {
@@ -82,7 +86,7 @@ function looksLikeQuestion(tail) {
   if (t.endsWith('?')) return true;
   const sents = t.split(/[.!?\n]/).map((s) => s.trim()).filter(Boolean);
   const last = sents.length ? sents[sents.length - 1] : t;
-  return /^((so|okay|alright|well|and|right|yeah)[,.]?\s+)*(what|how|why|tell me about|tell me|describe|explain|walk me through|can you|do you|have you|are you|would you|could you)\b/.test(last.slice(0, 80));
+  return /^((so|okay|ok|alright|well|and|right|yeah|great|now|next|then)[,.]?\s+)*(what|how|why|where|when|which|who|tell me|tell us|describe|explain|walk me through|walk us through|talk about|talk me through|give me|share|can you|could you|would you|will you|do you|did you|have you|are you|is there|is it|should|let's talk|lets talk|let us talk|any questions)\b/.test(last.slice(0, 80));
 }
 
 // ---------- local knowledge retrieval ----------
